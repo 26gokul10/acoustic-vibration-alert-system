@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Acoustic & Vibration Alert Dashboard</title>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+body{font-family:Arial,sans-serif;max-width:900px;margin:20px auto;padding:0 12px}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+.card{border:1px solid #ccc;border-radius:8px;padding:10px 14px;flex:1;min-width:150px}
+.big{font-size:26px;font-weight:bold}.bad{color:#c0392b}.ok{color:#27ae60}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:4px;text-align:left}
+</style></head><body>
+<h2>Acoustic &amp; Vibration Alert System</h2>
+<div class="row">
+ <div class="card">Device<div id="dev" class="big bad">offline</div></div>
+ <div class="card">Sound level<div id="snd" class="big">-</div></div>
+ <div class="card">Alert<div id="alr" class="big">-</div></div>
+ <div class="card">Threshold<div id="th" class="big">-</div></div>
+</div>
+<div class="row"><div class="card">
+ <button onclick="send('SILENCE')">Silence alert (30 s)</button>
+ <button onclick="send('UNSILENCE')">Un-silence</button>
+ &nbsp; Threshold: <input id="thIn" type="number" min="1" max="1023" value="300" style="width:70px">
+ <button onclick="send('SOUND_TH='+document.getElementById('thIn').value)">Set</button>
+</div></div>
+<canvas id="ch" height="110"></canvas>
+<h3>Alert history</h3>
+<table><thead><tr><th>Time</th><th>Type</th><th>Sound</th><th>Threshold</th></tr></thead><tbody id="hist"></tbody></table>
+<script>
+const PREFIX = "nhce26nhop505/1NH24CS178";   // must match TOPIC_PREFIX in secrets.h
+const $ = id => document.getElementById(id);
+const chart = new Chart($("ch"), {type:"line", data:{labels:[], datasets:[
+ {label:"Sound level", data:[], borderColor:"#2980b9", tension:.2, yAxisID:"y"},
+ {label:"Vibration events", data:[], borderColor:"#e67e22", type:"bar", yAxisID:"y1"}]},
+ options:{animation:false, scales:{y:{min:0,max:1023}, y1:{position:"right", min:0, grid:{drawOnChartArea:false}}}}});
+const c = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
+c.on("connect", () => ["data","alert","status"].forEach(t => c.subscribe(PREFIX+"/"+t)));
+c.on("message", (topic, msg) => {
+  const t = topic.split("/").pop(), s = msg.toString();
+  if (t === "status") { $("dev").textContent = s; $("dev").className = "big " + (s==="online"?"ok":"bad"); return; }
+  const d = JSON.parse(s), now = new Date().toLocaleTimeString();
+  if (t === "data") {
+    $("snd").textContent = d.sound; $("th").textContent = d.th;
+    $("alr").textContent = d.alert ? (d.silenced ? "SILENCED" : "ALERT") : "normal";
+    $("alr").className = "big " + (d.alert ? "bad" : "ok");
+    const ds = chart.data;
+    ds.labels.push(now); ds.datasets[0].data.push(d.sound); ds.datasets[1].data.push(d.vib);
+    if (ds.labels.length > 60) { ds.labels.shift(); ds.datasets.forEach(x => x.data.shift()); }
+    chart.update();
+  } else if (t === "alert") {
+    $("hist").insertAdjacentHTML("afterbegin",
+      `<tr><td>${now}</td><td>${d.type}</td><td>${d.sound}</td><td>${d.th}</td></tr>`);
+  }
+});
+function send(cmd) { c.publish(PREFIX + "/control", cmd); }
+</script></body></html>
