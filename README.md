@@ -9,7 +9,7 @@ New Horizon College of Engineering, Bengaluru
 | Sachin Kulappa Shivoor | 1NH24CS178 |
 | Nandan Gowda M | 1NH24CS132 |
 | Nayana A L | 1NH24CS134 |
-| Gokul M | 1NH24CS077 |
+| Gokul B C | 1NH24CS034 |
 
 ## What it does
 A NodeMCU reads a KY-038 sound sensor and an SW-420 vibration sensor. If sound or vibration crosses a threshold, the buzzer and LED turn on immediately. Readings go to a live dashboard over MQTT and to ThingSpeak over HTTP.
